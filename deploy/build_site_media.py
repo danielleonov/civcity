@@ -257,16 +257,16 @@ def screens():
 
 
 def trailer():
-    src = os.path.join(ROOT, 'promo', 'video', 'out', 'civcity-promo-2.mp4')
-    if not os.path.exists(src):
-        src = os.path.join(SM, 'video', 'civcity-promo-2-1080p.mp4')
+    # трейлер v3 (30.11): стройка с интерфейсом, Легион и бой; собирает promo/build_v3.sh.
+    # Прежний ролик (civcity-promo-2 → civcity-trailer-1080p/720p) остаётся на сервере под старыми именами.
+    src = os.path.join(ROOT, 'promo', 'video', 'out', 'civcity-trailer-3.mp4')
     if not os.path.exists(src):
         print('ролика нет — пропускаю')
         return
     d = os.path.join(MEDIA, 'trailer')
     os.makedirs(d, exist_ok=True)
     for h, crf, rate in ((1080, 25, '4.5M'), (720, 25, '2.5M')):
-        dst = os.path.join(d, 'civcity-trailer-%dp.mp4' % h)
+        dst = os.path.join(d, 'civcity-trailer-3-%dp.mp4' % h)
         run(['-i', src, '-vf', 'scale=-2:%d:flags=lanczos' % h, '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-maxrate', rate,
              '-bufsize', '%gM' % (float(rate[:-1]) * 2), '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', '60',
              '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', dst], 'trailer %d' % h)
