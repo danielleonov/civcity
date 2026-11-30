@@ -814,10 +814,21 @@ func show_detail(id: String) -> void:
 		text_width = maxf(text_width, label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0)
 		detail.add_child(label)
 	detail.custom_minimum_size.x = minf(370.0, text_width)
+	# Ширина строк задана сразу (hud._wrap): иначе перенос считается по строке нулевой ширины — по слову
+	# на строку, и подсказка выходит высокой пустой полосой до низа окна.
+	for label: Node in detail.get_children():
+		hud._wrap(label as Label, detail.custom_minimum_size.x)
 	_update_picture(_popup_picture, Defs.research(id))
 	popup.show()
 	popup.reset_size()
 	_place_popup()
+	_refit_popup.call_deferred()
+
+
+func _refit_popup() -> void:
+	if popup != null and popup.visible:
+		popup.reset_size()
+		_place_popup()
 
 
 func _place_popup() -> void:
