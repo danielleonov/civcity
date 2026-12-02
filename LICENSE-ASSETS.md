@@ -12,9 +12,13 @@
 - свой набор домов и деталей из Blender: `godot/assets/kit`;
 - форт, комнаты и Легион: `godot/assets/fort`, `rooms`, `legion_b1`, `legion_ui`, `legion_enemies`, `legion_chars` (там только наша одежда, тела Synty в репозиторий не входят);
 - звуки `godot/assets/sfx/battle/hf_*.ogg`, созданные для CivCity;
-- картинки сайта и лаунчера: `site/assets`, `desktop`.
+- картинки сайта: `site/assets`.
 
 Если нужно продавать что-то из этого, напишите нам через сайт [civcity.ru](https://civcity.ru).
+
+## Лаунчер — целиком MIT
+
+Лаунчер (`desktop`) открыт по лицензии MIT вместе со своими картинками: значок `desktop/build/icon.png` и фон `desktop/launcher/bg.jpg` можно использовать как угодно, в том числе в коммерческих целях. Шрифты в `desktop/launcher/fonts` — SIL Open Font License 1.1. Так установщик лаунчера можно бесплатно подписать через SignPath: они подписывают только полностью открытые программы.
 
 ## Чужие модели и звуки — по их лицензиям
 
@@ -30,7 +34,7 @@
 | `godot/assets/sfx`, `assets/sfx_variants` | звуки Kenney, OpenGameArt | CC0 |
 | `godot/assets/sfx/arena` | шум трибун (Gregor Quendel) | CC BY 4.0 |
 | `godot/assets/sfx/battle2` | звери и рог с Викисклада | CC0 / общественное достояние |
-| `godot/assets/fonts`, `site/assets/fonts`, `vendor/fonts` | шрифты | SIL Open Font License 1.1 |
+| `godot/assets/fonts`, `site/assets/fonts`, `vendor/fonts`, `desktop/launcher/fonts` | шрифты | SIL Open Font License 1.1 |
 | `vendor` | библиотека Three.js | MIT |
 
 ## Чего в репозитории нет
@@ -42,4 +46,4 @@
 
 ---
 
-**English summary.** Code: MIT. Original CivCity art, models and sounds: CC BY-NC 4.0 (credit "CivCity", no commercial use). Third-party assets keep their own licenses, listed in the LICENSE/CREDITS file next to each pack. Not included: Synty POLYGON packs (paid, buy them yourself) and Sonniss GDC sounds (no redistribution allowed).
+**English summary.** Code: MIT. Original CivCity art, models and sounds: CC BY-NC 4.0 (credit "CivCity", no commercial use). The launcher (`desktop`, including its icon and background image) is entirely MIT; its fonts are SIL OFL 1.1. Third-party assets keep their own licenses, listed in the LICENSE/CREDITS file next to each pack. Not included: Synty POLYGON packs (paid, buy them yourself) and Sonniss GDC sounds (no redistribution allowed).
