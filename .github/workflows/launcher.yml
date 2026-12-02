@@ -1,0 +1,41 @@
+# Сборка установщика лаунчера CivCity (desktop/) на серверах GitHub — из открытого кода, без чужих файлов.
+# Нужна для бесплатной подписи SignPath: они подписывают только то, что собрано автоматически из репозитория.
+# Запуск: изменения в desktop/ на ветках main и signpath или вручную (Actions → Launcher → Run workflow).
+name: Launcher
+
+on:
+  push:
+    branches: [main, signpath]
+    paths: ['desktop/**', '.github/workflows/launcher.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build installer
+        working-directory: desktop
+        run: node prepare.js && npx electron-builder --win nsis --publish never
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: civcity-launcher-setup
+          path: desktop/dist/*-setup.exe
+          if-no-files-found: error
+          retention-days: 30
