@@ -28,4 +28,21 @@ assert.deepStrictEqual([rows.launcher.total, rows.launcher.uniq], [2, 1]);
 assert.deepStrictEqual([rows.game_check.total, rows.game_check.uniq], [1, 1]);
 assert.strictEqual(rows.site.day, '2026-11-26');
 assert.ok(!JSON.stringify(db.prepare('SELECT * FROM stats_daily').all()).includes('1.1.1.1'));
+
+// GET /api/downloads — скачивания Windows + Mac целиком (без докачек), кэш 10 минут
+let clock = 1e12;
+const routes = {};
+const db2 = new DatabaseSync(':memory:');
+const s2 = stats.install({ db: db2, listen: false, routes, now: () => clock });
+s2.feed([
+  line('/download/CivCity-setup.exe', '1.1.1.1', 'Mozilla A'),
+  line('/download/CivCity-setup.exe', '2.2.2.2', 'Mozilla B'),
+  line('/download/CivCity-mac.zip', '3.3.3.3', 'Mozilla C'),
+  line('/download/CivCity-setup.exe', '1.1.1.1', 'Mozilla A', 206, 'bytes=500-'),
+].join('\n'));
+assert.deepStrictEqual(routes['GET /api/downloads'](), { downloads: 3, since: '2026-11-26' });
+s2.feed(line('/download/CivCity-setup.exe', '4.4.4.4', 'Mozilla D'));
+assert.strictEqual(routes['GET /api/downloads']().downloads, 3);       // ещё в кэше
+clock += 11 * 60e3;
+assert.strictEqual(routes['GET /api/downloads']().downloads, 4);
 console.log('stats OK', JSON.stringify(rows));

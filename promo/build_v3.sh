@@ -15,6 +15,6 @@ if [ "${1:-}" = still ]; then
   $CLI still src/index.ts Promo3 /d/CivCity/.work/trailer2/stills/t_$2.jpg --public-dir=public2 --gl=swangle --frame=$f --image-format=jpeg
   exit 0
 fi
-ID=Promo3; OUTF=out/civcity-trailer-3.mp4
-[ "${1:-}" = vk ] && { ID=Promo3VK; OUTF=out/civcity-trailer-3-vkplay.mp4; }
-$CLI render src/index.ts $ID $OUTF --public-dir=public2 --gl=swangle --codec=h264 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=256k --crf=18 --concurrency=4
+ENTRY=src/index.ts; ID=Promo3; OUTF=out/civcity-trailer-3.mp4
+[ "${1:-}" = vk ] && { ENTRY=src/index_vk.tsx; ID=Promo3VK; OUTF=out/civcity-trailer-3-vkplay.mp4; }
+$CLI render $ENTRY $ID $OUTF --public-dir=public2 --gl=swangle --codec=h264 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=256k --crf=18 --concurrency=4

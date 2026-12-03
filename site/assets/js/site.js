@@ -289,6 +289,22 @@
       })
       .catch(function () { /* оставляем «около 100 МБ» */ });
   }
+  // сколько раз скачали игру (сервер: GET /api/downloads, server/stats.js) — показываем, только когда число уже солидное
+  var DL_SHOW_FROM = 100;
+  var dlCount = $$('[data-dl-count]');
+  if (dlCount.length && window.fetch && location.protocol !== 'file:') {
+    fetch('/api/downloads', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var n = d && +d.downloads;
+        if (!n || n < DL_SHOW_FROM) return;
+        var m10 = n % 10, m100 = n % 100;
+        var word = (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? 'раза' : 'раз';
+        var text = 'Скачали уже ' + n.toLocaleString('ru-RU') + ' ' + word;
+        dlCount.forEach(function (el) { el.textContent = text; el.hidden = false; });
+      })
+      .catch(function () { /* нет связи с сервером — без счётчика */ });
+  }
   var ua = navigator.userAgent || '';
   var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   var isWindows = /win/i.test(platform) || /Windows NT/.test(ua);

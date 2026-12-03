@@ -27,7 +27,9 @@ function mskDay(ts) {
   return new Date(Math.round(ts * 1000) + 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-function install({ db, port = 3001, host = '127.0.0.1', listen = true }) {
+// routes — таблица адресов сервера (index.js): добавляем GET /api/downloads — сколько раз скачали игру (Windows и Mac,
+// целиком; с 26.11.2026, когда появился счётчик). Сайт показывает это число под кнопкой «Скачать», когда оно уже солидное.
+function install({ db, port = 3001, host = '127.0.0.1', listen = true, routes = null, now = () => Date.now() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS stats_daily (
     day TEXT NOT NULL,
     key TEXT NOT NULL,
@@ -74,6 +76,21 @@ function install({ db, port = 3001, host = '127.0.0.1', listen = true }) {
       if (!line.trim()) continue;
       try { count(JSON.parse(line)); } catch (e) { /* чужая строка — пропускаем */ }
     }
+  }
+
+  if (routes) {
+    const sum = db.prepare(`SELECT COALESCE(SUM(total), 0) AS n, MIN(day) AS since FROM stats_daily
+      WHERE key IN ('download_win', 'download_mac')`);
+    let cache = null;
+    let cacheAt = 0;
+    routes['GET /api/downloads'] = () => {
+      if (!cache || now() - cacheAt > 10 * 60e3) {   // число меняется медленно — считаем не чаще раза в 10 минут
+        const r = sum.get();
+        cache = { downloads: Number(r.n) || 0, since: r.since || null };
+        cacheAt = now();
+      }
+      return cache;
+    };
   }
 
   if (listen) {
