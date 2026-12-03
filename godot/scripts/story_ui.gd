@@ -542,6 +542,8 @@ func open_journal(tab := "") -> void:
 		tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 		tabs.add_theme_constant_override("separation", 8)
 		for t: Array in [["", "Истории", "scroll"], ["chron", "Летопись", "laurels"], ["coll", "Коллекции", "keys"], ["friends", "Друзья", "family"], ["union", "Союз", "legion"]]:
+			if t[0] in ["friends", "union"] and not Store.online():
+				continue                        # друзья и союз живут на сервере — в сборке для VK Play их нет (store.gd)
 			var b := Button.new()
 			b.text = t[1]
 			b.icon = hud.ico(t[2], 26)

@@ -728,6 +728,12 @@ func _rebuild(sliced := false) -> void:
 			(tabs[k] as Button).visible = k in ["pvp", "events"]
 	if (tab == "soldiers" or tab == "events") and not army:
 		tab = "campaign"
+	if not Store.online() and not lg.v3():            # сборка для VK Play: бои с городами и испытание недели — на сервере
+		for k in ["pvp", "events"]:
+			if tabs.has(k):
+				(tabs[k] as Button).visible = false
+		if tab in ["pvp", "events"]:
+			tab = "campaign"
 	var body: Control
 	match tab:
 		"soldiers":

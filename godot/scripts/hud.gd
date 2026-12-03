@@ -7663,6 +7663,7 @@ func _credits_panel() -> void:
 	tg.focus_mode = Control.FOCUS_NONE
 	tg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tg.pressed.connect(func(): OS.shell_open("https://t.me/leonovlabs"))
+	tg.visible = Store.links()                     # VK Play не разрешает звать на другие сайты (store.gd)
 	col.add_child(tg)
 	for sec: Array in CREDITS:
 		var gap := Control.new()

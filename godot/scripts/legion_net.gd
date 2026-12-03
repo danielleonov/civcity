@@ -199,6 +199,13 @@ func set_city_name(raw: String, cb: Callable) -> void:
 	if why != "":
 		cb.call(why, false)
 		return
+	if not Store.online():
+		_apply_name(nm)                             # сборка для VK Play — без сервера: название только в сохранении
+		var lg = _game()
+		if lg != null and lg.can_save and lg.ready_done and not Account._carrying(lg):
+			lg.save()
+		cb.call("", false)
+		return
 	if not signed_in():
 		var t := "Название хранится на сервере CivCity — войдите в аккаунт (Меню → Настройки) и попробуйте снова."
 		last_fail = {"title": "Нужно войти", "text": t, "short": t, "code": ""}

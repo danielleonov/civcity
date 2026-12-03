@@ -167,7 +167,8 @@ const Grain: React.FC = () => {
 };
 
 // ---------- финал ----------
-const EndCard: React.FC = () => {
+// site=false — без адреса сайта (ролик для магазина VK Play: там нельзя звать на другие сайты)
+const EndCard: React.FC<{ site?: boolean }> = ({ site = true }) => {
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const k = width / 2560;
@@ -181,17 +182,17 @@ const EndCard: React.FC = () => {
           opacity: a, filter: `blur(${(1 - a) * 8 * k}px)`, textShadow: `0 ${2 * k}px ${20 * k}px rgba(20,12,6,0.7)` }}>
           Уютный градостроитель про Древний Рим
         </div>
-        <div style={{ opacity: b, transform: `translateY(${(1 - b) * 14 * k}px)`, padding: `${20 * k}px ${54 * k}px`, borderRadius: 999,
+        {site && <div style={{ opacity: b, transform: `translateY(${(1 - b) * 14 * k}px)`, padding: `${20 * k}px ${54 * k}px`, borderRadius: 999,
           background: "linear-gradient(180deg, #fff6e2, #f1dfb8)", boxShadow: `0 ${8 * k}px ${30 * k}px rgba(0,0,0,0.35), inset 0 0 0 ${2 * k}px rgba(185,130,44,0.55)`,
           color: "#3a2412", fontFamily: FONT_BODY, fontWeight: 700, fontSize: 64 * k, letterSpacing: "0.01em" }}>
           Windows и Mac · <span style={{ color: "#9a5b12" }}>civcity.ru</span>
-        </div>
+        </div>}
       </div>
     </AbsoluteFill>
   );
 };
 
-export const Promo3: React.FC = () => {
+export const Promo3: React.FC<{ site?: boolean }> = ({ site = true }) => {
   const frame = useCurrentFrame();
   const end = s2f(END_FROM);
   const ui = uiAmount(frame);
@@ -213,7 +214,7 @@ export const Promo3: React.FC = () => {
         const a = s2f(c.from), d = s2f(c.to) - a;
         return <Sequence key={i} from={a} durationInFrames={d}><Caption {...c} dur={d} /></Sequence>;
       })}
-      <Sequence from={end} durationInFrames={FRAMES - end}><EndCard /></Sequence>
+      <Sequence from={end} durationInFrames={FRAMES - end}><EndCard site={site} /></Sequence>
       <Grain />
       <AbsoluteFill style={{ background: "#000", pointerEvents: "none",
         opacity: Math.max(interpolate(frame, [0, 24], [1, 0], clamp), interpolate(frame, [FRAMES - 36, FRAMES], [0, 1], clamp)) }} />

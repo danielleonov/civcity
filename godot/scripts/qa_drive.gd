@@ -62,6 +62,8 @@ func _ready() -> void:
 			_legion_flow()
 		"credits":
 			_credits_flow()
+		"vkplay":
+			_vkplay_flow()
 		_:
 			print("QA FAIL unknown scenario")
 			_done()
@@ -307,6 +309,124 @@ func _credits_flow() -> void:
 	check("в титрах — ссылка на Telegram", hud.credits_panel.find_children("*", "LinkButton", true, false).size() > 0)
 	await shot("01_credits")
 	await _done()
+
+
+## Сборка для VK Play (store.txt рядом с CivCity.exe, store.gd): без входа и окна входа, без ссылки на Telegram, без
+## вкладок «Друзья»/«Союз» и кнопки «Арена»; название города — без сервера. Снимки окон — для страницы магазина.
+##   CivCity.exe -- --menu --qa=vkplay --qa_out=DIR [--qa_size=2560x1080] [--qa_minimize=1]
+func _vkplay_flow() -> void:
+	_qa_window()
+	if not await wait_mode(["menu"], 120.0):
+		check("меню открылось", false)
+		await _done()
+		return
+	var acc := Account.me()
+	check("сборка VK Play (store.txt)", Store.vkplay() and not Store.online() and not Store.links())
+	check("без аккаунта CivCity: вход не нужен и не спрошен", acc.nologin and not acc.required() and acc.ui == null and not acc.signed_in())
+	await frames(30)
+	await shot("01_menu")
+	var hud = _g().hud
+	hud._menu_credits()
+	await frames(40)
+	var links := 0
+	for lb in hud.credits_panel.find_children("*", "LinkButton", true, false):
+		if (lb as LinkButton).is_visible_in_tree():
+			links += 1
+	check("в «Об игре» нет ссылок на другие сайты", links == 0)
+	await shot("02_credits")
+	hud.credits_panel.hide()
+	await frames(20)
+	var m := await _press_play()
+	if m == "":
+		await _done()
+		return
+	var g = _g()
+	hud = g.hud
+	print("QA city ", _city_line(g))
+	# новый город: экран «Ваш герой» — «В город!» (старый город без героя — «Позже»)
+	await wait_until(func(): return bool(g.hero_offer_done) or find_button(get_tree().root, "В город!") != null or find_button(get_tree().root, "Позже") != null, 10.0)
+	await shot("03_hero")
+	for t in ["В город!", "Позже"]:
+		var hb := find_button(get_tree().root, t)
+		if hb != null:
+			await click(hb)
+			await frames(30)
+			break
+	await wait_until(func(): return bool(g.hero_offer_done), 10.0)
+	_qa_window()
+	await frames(150)
+	await shot("04_city")
+	if args.has("qa_minimize"):
+		var f0 := Engine.get_process_frames()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+		await get_tree().create_timer(3.0, true, false, true).timeout
+		_qa_window()
+		await get_tree().create_timer(2.0, true, false, true).timeout
+		await frames(30)
+		check("свернули и развернули окно — игра идёт (кадров: %d)" % (Engine.get_process_frames() - f0), Engine.get_process_frames() - f0 > 30)
+		await shot("05_after_minimize")
+	# журнал: вкладки без «Друзья» и «Союз»
+	var sto = g.get("stories")
+	if sto != null:
+		sto.ui.open_journal("chron")
+	await frames(30)
+	var tabs: Node = hud.journal_panel.find_child("tabs", true, false) if hud.journal_panel != null else null
+	check("журнал без вкладок «Друзья» и «Союз»", tabs != null and tabs.get_node_or_null("tab_friends") == null and tabs.get_node_or_null("tab_union") == null and tabs.get_node_or_null("tab_chron") != null)
+	await shot("06_journal")
+	hud._close_windows()
+	await frames(10)
+	# исследования (как кнопка на панели)
+	if hud.research_panel != null:
+		hud._toggle(hud.research_panel)
+	await frames(40)
+	await shot("07_research")
+	hud._close_windows()
+	await frames(10)
+	# название города — без сервера, сразу в сохранении
+	var res := []
+	LegionNet.me().set_city_name("Новая Капуя", func(msg: String, offline: bool): res.append([msg, offline]))
+	await wait_until(func(): return not res.is_empty(), 5.0)
+	check("название города сохранилось без сервера", not res.is_empty() and String(res[0][0]) == "" and String(g.city.name) == "Новая Капуя")
+	await frames(20)
+	await shot("08_named")
+	if g.can_save:
+		g.save()
+	# крепость Легиона — как щелчок игрока по медальону «Легион»; в ней нет кнопки «Арена»
+	var lg: Legion = g.city.legion
+	var lu := LegionUi.of(hud)
+	print("QA legion v3=", lg.v3(), " open=", lg.window_open(), " medallion=", lu != null and lu.btn_wrap.visible)
+	if lg.window_open() and lu != null:
+		lu.toggle()
+		await frames(90)
+		if lg.v3():
+			var cu := CampUI.of(hud)
+			var arena: Node = cu.find_child("FortArena", true, false) if cu != null else null
+			check("в крепости нет кнопки «Арена»", arena != null and not (arena as Control).visible)
+		else:                                       # старое окно «Легион» (сохранения до Легиона 3.0)
+			var shown := []
+			for k in ["pvp", "events"]:
+				if lu.tabs.has(k) and (lu.tabs[k] as Button).visible:
+					shown.append(k)
+			check("в окне «Легион» нет вкладок «Против городов» и «События»", lu.visible and shown.is_empty())
+		await shot("09_fort")
+	else:
+		print("QA fort locked: ", lg.lock_text())
+		if lu != null and lu.btn_wrap.visible:
+			lu.toggle()                             # щелчок по серому медальону: только подсказка, без окна
+			await frames(60)
+			check("щелчок по закрытому «Легиону» — подсказка, игра идёт", CampUI.of(hud) == null or not CampUI.of(hud).visible)
+			await shot("09_fort_locked")
+	await _done()
+
+
+## --qa_size=ШxВ: окно такого размера (21:9 — 1680x720); игра при входе в город сама ставит своё — повторяем
+func _qa_window() -> void:
+	if not args.has("qa_size"):
+		return
+	var wh := str(args["qa_size"]).split("x")
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
+	DisplayServer.window_set_position(Vector2i(40, 40))
 
 
 func _legion_flow() -> void:

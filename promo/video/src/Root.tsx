@@ -13,6 +13,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Cozy" component={Cozy} durationInFrames={COZY_FRAMES} fps={FPS} width={1080} height={1920} />
     <Composition id="Promo2" component={Promo2} durationInFrames={PROMO2_FRAMES} fps={FPS} width={2560} height={1440} />
     <Composition id="Promo3" component={Promo3} durationInFrames={PROMO3_FRAMES} fps={FPS} width={1920} height={1080} />
+    <Composition id="Promo3VK" component={Promo3} defaultProps={{ site: false }} durationInFrames={PROMO3_FRAMES} fps={FPS} width={1920} height={1080} />
     <Composition id="Vertical2" component={Vertical2} durationInFrames={VERTICAL2_FRAMES} fps={FPS} width={1080} height={1920} />
     <Composition id="Tiktok" component={Tiktok} defaultProps={{ track: THUNDER }} durationInFrames={tiktokFrames(THUNDER)} fps={FPS} width={1080} height={1920} />
   </>

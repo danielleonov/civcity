@@ -447,6 +447,7 @@ func _build_screen() -> void:
 		close()
 		lu.open("pvp"))
 	arena.name = "FortArena"
+	arena.visible = Store.online()                 # бои с городами — на сервере; в сборке для VK Play их нет (store.gd)
 	squad_button = _nav("Отряд", "squad", show_squad)
 	daily_button = _nav("Задания дня", "quests", func(): _aux("daily"))
 	chest_button = _screen_button("", "", show_storage, Look.DARK, Vector2(65, 52))
