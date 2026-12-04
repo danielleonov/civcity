@@ -690,6 +690,12 @@ button, input { font: inherit; color: inherit; }
 .trailer .shots { margin-top: 22px; }
 .cloud-line { display: flex; gap: 10px; align-items: center; margin: 14px 0 0; color: var(--ink-soft); font-size: 0.98rem; }
 .cloud-line img { width: 40px; height: 40px; flex: none; }
+.vk-note a { color: #fff3d6; text-decoration: underline; text-underline-offset: 3px; }
+.vk-note a:hover { color: #fff; }
+.vk-alt { display: grid; gap: 14px; justify-items: start; margin: 22px 0 0; padding: 18px 0 0; border-top: 1px dashed rgba(122, 79, 28, 0.45); }
+.vk-alt p { margin: 0; color: var(--ink-soft); font-size: 0.98rem; }
+.vk-alt b { color: var(--ink); }
+.vk-alt .ext { font-size: 0.9em; }
 .download .faq { margin-top: clamp(26px, 3vw, 40px); }
 ::selection { background: rgba(216, 165, 65, 0.4); color: var(--ink); }
 
