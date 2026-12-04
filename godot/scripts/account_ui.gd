@@ -60,7 +60,7 @@ func menu() -> void:
 	if _menu_p == null:
 		return
 	var col: Node = _menu_p.get_parent()
-	if not Account.me().signed_in():
+	if not Account.me().signed_in() and not Account.me().vk_mode():
 		_menu_p.visible = false
 		if _login == null or not is_instance_valid(_login) or _login_in_modal:
 			_login = _scroll(380)
@@ -94,17 +94,20 @@ func _menu_line() -> void:
 	h.add_theme_constant_override("separation", 6)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(hud._icon("person", 22, hud.C_SOFT))
-	var who: Label = hud._label(Account.me().email, 16, true, hud.C_INK)
+	var vk := Account.me().vk_mode()
+	var who: Label = hud._label("VK Play" if vk else Account.me().email, 16, true, hud.C_INK)
+	who.name = "acc_who"
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	who.custom_minimum_size = Vector2(0, 0)
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.clip_text = true
-	who.tooltip_text = "Вы вошли как " + Account.me().email
+	who.tooltip_text = "Вход через Игровой центр VK Play" if vk else "Вы вошли как " + Account.me().email
 	who.mouse_filter = Control.MOUSE_FILTER_PASS
 	h.add_child(who)
-	var out := _link("Выйти", func(): Account.me().logout())
-	out.name = "acc_out"
-	h.add_child(out)
+	if not vk:                                    # VK Play: вход — через их Игровой центр, выходить некуда
+		var out := _link("Выйти", func(): Account.me().logout())
+		out.name = "acc_out"
+		h.add_child(out)
 	_acc_line.add_child(h)
 	var st: Label = hud._wrap(hud._label(status_text(), 14, false, hud.C_SOFT), FIELD_W)
 	st.name = "acc_state"
@@ -116,7 +119,7 @@ func _on_changed() -> void:
 	if not is_instance_valid(hud):
 		return
 	if _menu_mode():
-		var need_login := not Account.me().signed_in()
+		var need_login := not Account.me().signed_in() and not Account.me().vk_mode()
 		var showing_login := _login != null and is_instance_valid(_login) and not _login_in_modal and _login.visible
 		if need_login != showing_login:
 			menu()
@@ -444,11 +447,16 @@ static func settings_refresh(h) -> void:
 	var box := h.settings_panel.find_child("acc_box", true, false) as Control
 	if box == null:
 		return
-	box.visible = Account.me().required() and Account.me().signed_in()
+	var a := Account.me()
+	box.visible = a.required() and (a.signed_in() or a.vk_mode())
 	if box.visible:
-		(box.find_child("acc_text", true, false) as Label).text = "Вы вошли как %s" % Account.me().email
+		var who := "Вы вошли как %s" % a.email
+		if a.vk_mode():
+			who = "Вы вошли через VK Play" if a.signed_in() else "Вход через VK Play"
+		(box.find_child("acc_text", true, false) as Label).text = who
 		(box.find_child("acc_state", true, false) as Label).text = status_text()
-		(box.find_child("acc_now", true, false) as Button).visible = Account.me().synced and Account.me().net != "old"
+		(box.find_child("acc_now", true, false) as Button).visible = a.signed_in() and a.synced and a.net != "old"
+		(box.find_child("acc_out", true, false) as Button).visible = not a.vk_mode()   # VK Play: выходить некуда
 	var d := h.settings_panel.find_child("destroy", true, false) as Control
 	if d:
 		var g = h.game
@@ -457,6 +465,10 @@ static func settings_refresh(h) -> void:
 
 ## Что сейчас с облаком — одной фразой
 static func status_text() -> String:
+	if Account.me().vk_mode() and not Account.me().signed_in():
+		if Account.me().vk_busy or Account.me().vk_error == "":
+			return "Входим через VK Play…"
+		return Account.me().vk_error
 	match Account.me().net:
 		"checking":
 			return "Сверяем город с облаком…"

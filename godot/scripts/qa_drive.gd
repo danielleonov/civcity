@@ -64,6 +64,8 @@ func _ready() -> void:
 			_credits_flow()
 		"vkplay":
 			_vkplay_flow()
+		"vkplay_login":
+			_vkplay_login_flow()
 		_:
 			print("QA FAIL unknown scenario")
 			_done()
@@ -416,6 +418,109 @@ func _vkplay_flow() -> void:
 			await frames(60)
 			check("щелчок по закрытому «Легиону» — подсказка, игра идёт", CampUI.of(hud) == null or not CampUI.of(hud).visible)
 			await shot("09_fort_locked")
+	await _done()
+
+
+## Сборка для VK Play, запущенная Игровым центром (--sz_pers_id/--sz_token, store.gd): вход сам, без окна входа и «Выйти»;
+## облако, «Друзья»/«Союз» и название города — через сервер. --qa_expect=fail — VK Play не принял код: окна входа нет,
+## играем, город на компьютере. Сервер — проверочный (--api=…, VKPLAY_GAS — поддельная проверка .work/vkplay/py/fake_gas.js).
+##   CivCity.exe -- --menu --store=vkplay --qa=vkplay_login --sz_pers_id=ID --sz_token=КОД --api=URL --qa_out=DIR
+func _vkplay_login_flow() -> void:
+	_qa_window()
+	if not await wait_mode(["menu"], 120.0):
+		check("меню открылось", false)
+		await _done()
+		return
+	var acc := Account.me()
+	var fail := str(args.get("qa_expect", "")) == "fail"
+	check("сборка VK Play с входом от Игрового центра", Store.vkplay() and Store.online() and not Store.links() and acc.vk_mode() and not acc.nologin and acc.required())
+	await wait_until(func(): return (acc.signed_in() and (acc.synced or acc.net == "offline")) or acc.vk_error != "", 30.0)
+	print("QA vk signed_in=%s email=%s net=%s synced=%s error=%s" % [acc.signed_in(), acc.email, acc.net, acc.synced, acc.vk_error])
+	if fail:
+		check("код не принят: без входа, причина написана, повторять не будем", not acc.signed_in() and acc.vk_error != "" and acc.vk_used)
+	else:
+		check("вошли через VK Play сами (vkplay:ID) и сверили облако", acc.signed_in() and acc.email == acc.vk_email() and acc.synced)
+	var lgw = acc.ui._login if acc.ui != null and is_instance_valid(acc.ui) else null
+	check("окна входа нет", lgw == null or not is_instance_valid(lgw) or not lgw.visible)
+	var hud = _g().hud
+	var line: Node = hud.menu_root.find_child("acc_line", true, false) if hud.menu_root != null else null
+	var who := line.find_child("acc_who", true, false) as Label if line != null else null
+	check("в меню — «VK Play», без «Выйти»", who != null and who.text == "VK Play" and line.find_child("acc_out", true, false) == null)
+	await frames(30)
+	await shot("01_menu")
+	hud._menu_credits()
+	await frames(40)
+	var links := 0
+	for lb in hud.credits_panel.find_children("*", "LinkButton", true, false):
+		if (lb as LinkButton).is_visible_in_tree():
+			links += 1
+	check("в «Об игре» нет ссылок на другие сайты", links == 0)
+	hud.credits_panel.hide()
+	await frames(20)
+	var m := await _press_play()
+	if m == "":
+		await _done()
+		return
+	var g = _g()
+	hud = g.hud
+	print("QA city ", _city_line(g))
+	await wait_until(func(): return bool(g.hero_offer_done) or find_button(get_tree().root, "В город!") != null or find_button(get_tree().root, "Позже") != null, 10.0)
+	await frames(30)                                # окно «Ваш герой» должно встать на место (как в _vkplay_flow со снимком)
+	for t in ["В город!", "Позже"]:
+		var hb := find_button(get_tree().root, t)
+		if hb != null:
+			await click(hb)
+			await frames(30)
+			break
+	await wait_until(func(): return bool(g.hero_offer_done), 10.0)
+	_qa_window()
+	await frames(150)
+	await shot("02_city")
+	# журнал: «Друзья» и «Союз» есть (вход через VK Play — всё серверное как у всех)
+	var sto = g.get("stories")
+	if sto != null:
+		sto.ui.open_journal("friends")
+	await frames(40)
+	var tabs: Node = hud.journal_panel.find_child("tabs", true, false) if hud.journal_panel != null else null
+	check("журнал с вкладками «Друзья» и «Союз»", tabs != null and tabs.get_node_or_null("tab_friends") != null and tabs.get_node_or_null("tab_union") != null)
+	var asks := false
+	for l in hud.journal_panel.find_children("*", "Label", true, false):
+		if (l as Label).is_visible_in_tree() and (l as Label).text.contains("Меню → Настройки"):
+			asks = true
+	check("нигде не просят войти через «Настройки»", not asks)
+	await shot("03_friends")
+	hud._close_windows()
+	await frames(10)
+	# название города — через сервер (без входа — просьба про VK Play, не про почту)
+	var res := []
+	var names := ["Новая Капуя", "Верхняя Остия", "Малая Тибура", "Светлая Анция", "Тихие Кумы", "Дальняя Ариция"]
+	var nm: String = names[int(acc.vk.get("uid", "0")) % names.size()]          # на проверочном сервере названия не повторяются
+	LegionNet.me().set_city_name(nm, func(msg: String, offline: bool): res.append([msg, offline]))
+	await wait_until(func(): return not res.is_empty(), 20.0)
+	print("QA name ", nm, " ", res)
+	if fail:
+		check("название без входа — просьба про VK Play", not res.is_empty() and String(res[0][0]).contains("VK Play"))
+	else:
+		check("название города сохранилось на сервере", not res.is_empty() and String(res[0][0]) == "" and String(g.city.name) == nm)
+	# облако: сохранить и отправить
+	if g.can_save:
+		g.save()
+	if not fail:
+		await acc.save_now()
+		await wait_until(func(): return not acc.pending() and acc.cloud.get("base") != null, 30.0)
+		print("QA cloud base=%s pending=%s data=%d synced=%s busy=%s status=%d fail=%s net=%s can_save=%s" % [str(acc.cloud.get("base")), acc.pending(),
+			acc._data.length(), acc.synced, acc._busy, acc._last_status, acc.up_fail, acc.net, g.can_save])
+		check("город ушёл в облако", acc.cloud.get("base") != null and not acc.pending())
+	# настройки: «Вы вошли через VK Play», без «Выйти из аккаунта»
+	hud._open_settings()
+	await frames(30)
+	var box := hud.settings_panel.find_child("acc_box", true, false) as Control
+	var out := hud.settings_panel.find_child("acc_out", true, false) as Control
+	var txt := hud.settings_panel.find_child("acc_text", true, false) as Label
+	print("QA settings box=%s out=%s text=%s" % [box != null and box.visible, out != null and out.visible, txt.text if txt else ""])
+	check("в настройках — вход через VK Play, без «Выйти из аккаунта»", box != null and box.visible and out != null and not out.visible and txt != null and txt.text.contains("VK Play"))
+	await shot("04_settings")
+	hud._close_windows()
 	await _done()
 
 

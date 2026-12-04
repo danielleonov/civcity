@@ -276,7 +276,8 @@ function cleanPassword(p) {
 }
 
 const routes = {
-  'GET /api/health': () => ({ ok: true, games: Object.keys(GAMES), pvp: true, social: true, arena: true, unions: true, events: true }),
+  'GET /api/health': () => ({ ok: true, games: Object.keys(GAMES), pvp: true, social: true, arena: true, unions: true, events: true,
+    vkplay: !!(process.env.VKPLAY_APP && process.env.VKPLAY_SECRET) }),
 
   // новости и ссылки для лаунчера программы для ПК (файл launcher.json рядом с сервером; правится без перезапуска)
   'GET /api/launcher': () => {
@@ -443,6 +444,16 @@ require('./unions').install({ db, routes, auth, json, limited, Fail, pvpPlayer: 
 require('./events').install({ db, routes, auth, json, limited, Fail, pvpPlayer: uid => pvp.player(uid), checkSquad: pvp.checkSquad, facts: pvp.facts, hooks });
 // счётчик посещений: только общие числа за день, строки журнала шлёт Caddy (см. stats.js)
 require('./stats').install({ db, routes, port: Number(process.env.STATS_PORT || 3001) });
+// вход через VK Play (сборка игры для их магазина): аккаунт по ID игрока VK Play, без почты и пароля — vkplay.js
+require('./vkplay').install({ db, routes, json, limited, Fail, ipOf, openSession, users: {
+  add: email => {
+    const u = q.userByEmail.get(email);
+    if (u) return Number(u.id);
+    const now = Date.now();
+    return Number(q.addUser.run(email, '!', now, now, null).lastInsertRowid);   // пароль '!' не подходит ни к чему (checkPassword)
+  },
+  seen: id => q.seen.run(Date.now(), id),
+} });
 
 function cors(req, res) {
   const o = req.headers.origin;

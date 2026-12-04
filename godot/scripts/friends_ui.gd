@@ -26,7 +26,7 @@ static func fill(hud, list: VBoxContainer) -> void:
 	head.add_child(hud._label("Друзья и гости", 20, false, hud.C_INK, hud.font_title))
 	list.add_child(head)
 	if not sn.signed_in():
-		list.add_child(_text(hud, "Войдите в аккаунт (Меню → Настройки) — тогда к вам поедут гости из городов других игроков, а друзьям можно дарить подарки и ходить к ним в гости."))
+		list.add_child(_text(hud, Account.login_text("Войдите в аккаунт (Меню → Настройки) — тогда к вам поедут гости из городов других игроков, а друзьям можно дарить подарки и ходить к ним в гости.")))
 		return
 	if int(g.city.cozy_v) < 1 or not (String(g.mode) in ["play", "new"]):
 		list.add_child(_text(hud, "Друзья и гости из других городов — в новой игре «Уютного Рима» (Меню → Новая игра)."))

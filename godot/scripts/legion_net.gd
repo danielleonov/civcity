@@ -207,7 +207,7 @@ func set_city_name(raw: String, cb: Callable) -> void:
 		cb.call("", false)
 		return
 	if not signed_in():
-		var t := "Название хранится на сервере CivCity — войдите в аккаунт (Меню → Настройки) и попробуйте снова."
+		var t := Account.login_text("Название хранится на сервере CivCity — войдите в аккаунт (Меню → Настройки) и попробуйте снова.")
 		last_fail = {"title": "Нужно войти", "text": t, "short": t, "code": ""}
 		cb.call(t, true)
 		return

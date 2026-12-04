@@ -595,7 +595,7 @@ func _build_events() -> Control:
 	lv.add_child(_l("До конца недели — %s" % LegionPvpView._left(LegionEvents.ends_in()), 14, true, C_SOFT))
 	var ev: Dictionary = sn.events
 	if not sn.signed_in():
-		lv.add_child(_wl("Войдите в аккаунт — испытание общее для всех игроков, с таблицей лучших.", 520, 15, C_INK))
+		lv.add_child(_wl(Account.login_text("Войдите в аккаунт — испытание общее для всех игроков, с таблицей лучших."), 520, 15, C_INK))
 	elif sn.events_unsupported:
 		lv.add_child(_wl("Сервер ещё не умеет испытания — загляните позже.", 520, 15, C_INK))
 	elif ev.is_empty():
@@ -4189,7 +4189,7 @@ func _opponents() -> Control:
 		tv.add_child(_wl("Соберите отряд обороны слева: его увидят те, кто нападёт на ваш город.", 540, 15, C_SOFT))
 		var n = _net()
 		if n != null and n.has_method("signed_in") and not bool(n.signed_in()):
-			tv.add_child(_wl("Чтобы сражаться с другими городами, войдите в аккаунт (Меню → Настройки).", 540, 15, C_BAD, true))
+			tv.add_child(_wl(Account.login_text("Чтобы сражаться с другими городами, войдите в аккаунт (Меню → Настройки)."), 540, 15, C_BAD, true))
 		hh.add_child(tv)
 		v.add_child(_gap(0, 30))
 		v.add_child(hh)

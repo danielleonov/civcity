@@ -52,6 +52,13 @@ var up_fail := ""                               # почему город не �
 var last_net := ""                              # почему не дошёл последний запрос: dns | connect | tls | timeout | read ("" — дошёл)
 var off_since := 0.0                            # с какого времени (unix) нет связи с сервером (0 — связь есть): значок «нет облака»
 var off_told := false                           # советник уже сказал про связь (раз за запуск игры)
+## Вход через VK Play (сборка для их магазина, store.gd): ID игрока и одноразовый код от Игрового центра.
+## Окна входа нет: не вошли (нет связи, VK Play не ответил) — играем, город на компьютере, входим, когда получится
+var vk := {}
+var vk_busy := false
+var vk_used := false                            # код VK Play потрачен или не принят — новый даст только перезапуск из Игрового центра
+var vk_error := ""
+var _vk_try := -1.0e9
 
 var _data := ""                                 # последнее сохранение города (строка) и его отпечаток
 var _hash := ""
@@ -88,7 +95,8 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	nologin = args.has("nologin") or args.has("sandbox") or OS.get_environment("CIVCITY_NOLOGIN") == "1"   # песочница — без входа
-	nologin = nologin or not Store.online()        # сборка для VK Play: вход только через их Игровой центр (store.gd)
+	nologin = nologin or not Store.online()        # сборка для VK Play мимо их Игрового центра — без аккаунта (store.gd)
+	vk = {} if nologin else Store.vk_auth()
 	test = str(args.get("cloudtest", ""))
 	test_shot = str(args.get("cloudshot", ""))
 	force_on = test != ""
@@ -105,6 +113,13 @@ func _ready() -> void:
 	api = api.trim_suffix("/")
 	if token == "":
 		_load_session()
+	if vk_mode():
+		launcher = false
+		if token != "" and email != vk_email():
+			token = ""                                  # на компьютере вход другого игрока VK Play (или с сайта) — войдём своим
+			email = ""
+		if token == "":
+			vk_login.call_deferred()
 	_load_cloud()
 	var t := Timer.new()
 	t.wait_time = 5.0
@@ -140,6 +155,70 @@ func signed_in() -> bool:
 	return token != ""
 
 
+## Вход только через VK Play (сборка для их магазина, запущена из Игрового центра)
+func vk_mode() -> bool:
+	return not vk.is_empty()
+
+
+## Аккаунт игрока VK Play на сервере — без почты, вместо неё vkplay:<ID> (server/vkplay.js)
+func vk_email() -> String:
+	return "vkplay:" + String(vk.get("uid", ""))
+
+
+## Как показать игроку, кто вошёл
+func shown_name() -> String:
+	return "VK Play" if email.begins_with("vkplay:") else email
+
+
+## Просьба войти (друзья, союз, бои с городами): в сборке для VK Play входят сами, через Игровой центр
+static func login_text(normal: String) -> String:
+	if Store.vkplay():
+		return "Вход через VK Play пока не получился — проверьте интернет или перезапустите игру из Игрового центра VK Play."
+	return normal
+
+
+## Войти через VK Play: код от Игрового центра — серверу, тот сверяет его с VK Play и отдаёт вход в аккаунт CivCity
+func vk_login() -> void:
+	if not vk_mode() or vk_busy or vk_used or token != "":
+		return
+	vk_busy = true
+	vk_error = ""
+	_vk_try = _now()
+	var gen := _gen
+	changed.emit()
+	var r := await _call(HTTPClient.METHOD_POST, "/vkplay/login", {"uid": String(vk["uid"]), "token": String(vk["token"])}, false, TIMEOUT, false)
+	vk_busy = false
+	if gen != _gen or token != "":
+		return
+	var st := int(r["status"])
+	if st != 200:
+		var err := str(r.get("error", ""))
+		if st == 0:
+			vk_error = "Нет связи с сервером CivCity — город сохраняется на компьютере, войдём через VK Play, когда связь появится. " \
+				+ String(NetHttp.explain(r)["short"])
+		else:
+			vk_error = err if err != "" else "Не получилось войти через VK Play — перезапустите игру из Игрового центра VK Play."
+			# код VK Play проверяют один раз: повторять можно, только если до VK Play дело не дошло
+			vk_used = not (st == 429 or st == 503 or err.contains("не отвечает"))
+		changed.emit()
+		return
+	var d: Dictionary = r["data"]
+	if str(d.get("token", "")) == "":
+		vk_error = "Сервер ответил странно — перезапустите игру из Игрового центра VK Play."
+		changed.emit()
+		return
+	vk_used = true                                  # код потрачен; дальше живём на своём входе (account.dat)
+	email = str(d.get("email", vk_email()))
+	token = str(d["token"])
+	_gen += 1
+	_ask_open = false
+	_store_session()
+	synced = false
+	net = "idle"
+	sync()
+	changed.emit()
+
+
 ## Игра на сцене: меню, свой город или новый (вызывается в конце Game._ready)
 func attach(g) -> void:
 	game = g
@@ -157,6 +236,9 @@ func attach(g) -> void:
 		if token != "" and not synced and not syncing:
 			sync()
 	elif g.mode == "play" or g.mode == "new":
+		if token == "" and vk_mode():
+			changed.emit()                              # VK Play: ещё не вошли — играем, город на компьютере; войдём, когда получится
+			return
 		if token == "":
 			g.can_save = false
 			g.restart.call_deferred("menu")         # без входа играть нельзя — в меню, там окно входа
@@ -204,6 +286,8 @@ func forgot(mail: String) -> String:
 
 ## Выйти из аккаунта: город уходит в облако, потом окно входа в главном меню
 func logout() -> void:
+	if vk_mode():
+		return                                      # VK Play: вход — через Игровой центр, выходить некуда
 	var g = _g()
 	if g and g.mode != "menu" and g.can_save and g.ready_done:
 		g.save()
@@ -240,6 +324,13 @@ func _session_lost() -> void:
 	synced = false
 	net = "idle"
 	DirAccess.remove_absolute(_path(SESSION_FILE))
+	if vk_mode():
+		# VK Play: окна входа нет — войти заново кодом от Игрового центра (если он ещё не потрачен)
+		if vk_used:
+			vk_error = "Вход устарел — перезапустите игру из Игрового центра VK Play, чтобы город снова сохранялся в облаке."
+		changed.emit()
+		vk_login()
+		return
 	changed.emit()
 	if ui and is_instance_valid(ui):
 		ui.login_modal("Вход устарел — войдите снова, чтобы город сохранялся в облаке.")
@@ -519,6 +610,8 @@ func may_play(m: String) -> bool:
 		return true
 	if not required() or not (m == "play" or m == "new"):
 		return true
+	if token == "" and vk_mode():
+		return true                                 # VK Play: ещё не вошли — играем, город на компьютере (войдём, когда получится)
 	if token == "":
 		if ui and is_instance_valid(ui):
 			ui.menu()
@@ -569,7 +662,11 @@ func pending() -> bool:
 
 
 func _tick() -> void:
-	if not required() or token == "" or _quitting:
+	if not required() or _quitting:
+		return
+	if token == "":
+		if vk_mode() and not vk_busy and not vk_used and _now() - _vk_try >= RETRY_GAP:
+			vk_login()                                  # VK Play: связь могла вернуться — войти
 		return
 	if not synced:
 		if not syncing and (net == "offline" or net == "idle") and _now() - _last_sync >= RETRY_GAP:
