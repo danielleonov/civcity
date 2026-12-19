@@ -16,10 +16,11 @@ button, input, select { font: inherit; color: inherit; }
 .tb-btn:hover { background: rgba(255, 255, 255, 0.1); }
 .tb-btn.close:hover { background: #b23a2a; }
 
-main { height: calc(100% - 34px); display: grid; grid-template-columns: 1fr 340px; }
+/* ряд сетки — ровно по окну: иначе длинный список новостей растягивал окно, и «Играть» уезжал за нижний край (19.12) */
+main { height: calc(100% - 34px); display: grid; grid-template-columns: 1fr 340px; grid-template-rows: minmax(0, 1fr); }
 
 /* слева: вид города, новости, ссылки */
-.left { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
+.left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .hero { position: relative; height: 210px; flex: none; background: url(bg.jpg) center 42% / cover; }
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(30, 18, 8, 0.05) 30%, rgba(30, 18, 8, 0.72)); }
 .hero-text { position: absolute; left: 26px; bottom: 18px; z-index: 1; }

@@ -275,13 +275,19 @@ function cleanPassword(p) {
   return s;
 }
 
+const LAUNCHER_NEWS = 3;   // сколько новостей помещается в окно старых лаунчеров (см. GET /api/launcher)
 const routes = {
   'GET /api/health': () => ({ ok: true, games: Object.keys(GAMES), pvp: true, social: true, arena: true, unions: true, events: true,
     vkplay: !!(process.env.VKPLAY_APP && process.env.VKPLAY_SECRET) }),
 
   // новости и ссылки для лаунчера программы для ПК (файл launcher.json рядом с сервером; правится без перезапуска)
-  'GET /api/launcher': () => {
-    try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'launcher.json'), 'utf8')); } catch (e) { return { news: [], links: [] }; }
+  // Окно лаунчера 1.0.0–1.0.4 не вмещает длинный список: колонка новостей растягивала окно, и кнопка «Играть»
+  // уезжала за нижний край (владелец 19.12). Лаунчеру (Electron) — только LAUNCHER_NEWS свежих, сайту — все.
+  'GET /api/launcher': (req) => {
+    let c;
+    try { c = JSON.parse(fs.readFileSync(path.join(__dirname, 'launcher.json'), 'utf8')); } catch (e) { return { news: [], links: [] }; }
+    if (req && /Electron\//.test(String(req.headers['user-agent'] || '')) && Array.isArray(c.news)) c.news = c.news.slice(0, LAUNCHER_NEWS);
+    return c;
   },
 
   'POST /api/register': async (req) => {
