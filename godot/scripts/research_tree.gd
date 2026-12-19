@@ -339,8 +339,9 @@ func _build_section(tier: int) -> void:
 func _build_link(id: String, previous: String, tier: int, link_name: String) -> void:
 	var line := Line2D.new()
 	line.name = link_name
-	line.width = 1.8
+	line.width = 2.0
 	line.default_color = LINK_COLOR
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
 	line.antialiased = true
 	sections[tier].get_node("PrerequisiteLinks").add_child(line)
 	_edges.append({"parent": previous, "child": id, "line": line})
@@ -472,38 +473,33 @@ func _place_row(row: Array, width: float, y: float, columns: int, pitch: float, 
 
 
 func _draw_links() -> void:
-	var route := 0
+	# Как в Town to City: линия только от родителя к наследнику в соседнем ряду того же ранга — из-под подписи
+	# родителя вниз, по просвету между рядами и в медаль наследника. Родитель из прошлого ранга или через ряд —
+	# без линии: о нём говорят замочек на карточке и подсказка «Сначала: …» (длинные обходы по краю окна
+	# рисовали рамки вокруг чужих карточек — владелец 19.12: «некрасиво»).
 	for edge: Dictionary in _edges:
 		var line: Line2D = edge["line"]
 		var before: String = edge["parent"]
 		var after: String = edge["child"]
 		var parent: Control = cards[before]
 		var child: Control = cards[after]
-		line.visible = parent.visible and child.visible
-		if not line.visible:
-			continue
 		var parent_rank := int(Defs.research(before)["lvl"])
 		var child_rank := int(Defs.research(after)["lvl"])
-		var offset: float = _rank_offsets[parent_rank] - _rank_offsets[child_rank]
-		var parent_circle := parent.get_node("Medallion") as TextureRect
+		var parent_row_bottom: float = _row_bottoms.get(before, -INF)
+		line.visible = parent.visible and child.visible and parent_rank == child_rank \
+			and child.position.y > parent.position.y and child.position.y - parent_row_bottom <= ROW_GAP + 1.0
+		if not line.visible:
+			continue
+		var badge := parent.get_node("CostBadge") as Control
+		var under: Control = badge if badge.visible else parent.get_node("ItemName") as Control
+		var start := Vector2(parent.position.x + CARD_WIDTH * 0.5, parent.position.y + under.position.y + under.size.y + 4.0)
 		var child_circle := child.get_node("Medallion") as TextureRect
-		var start := parent.position + parent_circle.position + Vector2(parent_circle.size.x * 0.5, parent_circle.size.y + offset)
-		var end := child.position + child_circle.position + Vector2(child_circle.size.x * 0.5, 0.0)
-		var turn_y: float = _row_bottoms[before] + offset + 10.0
-		# Из-под медали выходим сбоку от названия и цены.
-		var side := parent.position.x + CARD_WIDTH + 4.0
-		var stem_y := start.y + (NAME_Y - parent_circle.size.y) * 0.5
-		var points := PackedVector2Array([start, Vector2(start.x, stem_y), Vector2(side, stem_y), Vector2(side, turn_y)])
-		if parent_rank != child_rank or end.y - turn_y > ROW_GAP:
-			# Через другие ряды идём по левому полю.
-			var lane := lerpf(9.0, GUTTER - 7.0, float(route) / maxf(1.0, _edges.size() - 1.0))
-			points.append(Vector2(lane, turn_y))
-			turn_y = end.y - 9.0
-			points.append(Vector2(lane, turn_y))
-			route += 1
-		points.append(Vector2(end.x, turn_y))
-		points.append(end)
-		line.points = points
+		var end := child.position + child_circle.position + Vector2(child_circle.size.x * 0.5, 1.0)
+		var middle := roundf(parent_row_bottom + (child.position.y - parent_row_bottom) * 0.5)
+		if absf(start.x - end.x) < 1.0:
+			line.points = PackedVector2Array([start, end])
+		else:
+			line.points = PackedVector2Array([start, Vector2(start.x, middle), Vector2(end.x, middle), end])
 		line.modulate.a = 0.55 if child_rank > hud.game.city.level else 1.0
 
 
@@ -784,7 +780,18 @@ func _make_popup() -> void:
 		picture_node.modulate = Color("8b5b3b")
 		picture_node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		floor_preview.add_child(picture_node)
+	# Стрелка «маленький дом → большой»: поворот внутри простого Control — контейнер сбрасывает поворот
+	# своим детям, и стрелка смотрела вниз.
 	var arrow := floor_preview.get_child(1) as TextureRect
+	var arrow_box := Control.new()
+	arrow_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow_box.custom_minimum_size = Vector2(14, 14)
+	arrow_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	floor_preview.add_child(arrow_box)
+	floor_preview.move_child(arrow_box, 1)
+	floor_preview.remove_child(arrow)
+	arrow_box.add_child(arrow)
+	arrow.size = Vector2(14, 14)
 	arrow.pivot_offset = Vector2(7, 7)
 	arrow.rotation_degrees = -90
 	row.add_child(floor_preview)

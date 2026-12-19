@@ -98,20 +98,33 @@ static func check_tree(hud: Hud, city: City, verify: Callable) -> int:
 			if parent.is_visible_in_tree():
 				var link_name := id + "_" + before if parents.size() > 1 else id
 				var line := section.get_node("PrerequisiteLinks").get_node_or_null(link_name) as Line2D
-				_check_link(line, parent, card, "%s <- %s" % [tag, before], verify)
+				var adjacent := int(Defs.research(before)["lvl"]) == tier \
+					and card.position.y - float(tree._row_bottoms.get(before, -INF)) <= preload("res://scripts/research_tree.gd").ROW_GAP + 1.0
+				_check_link(line, parent, card, adjacent, "%s <- %s" % [tag, before], verify)
 	return rects.size()
 
 
-static func _check_link(line: Line2D, parent: Control, child: Control, tag: String, verify: Callable) -> void:
+## 19.12 (владелец: «некрасиво»): линия — только к наследнику в соседнем ряду того же ранга, из-под подписи
+## родителя в верх медали наследника; родитель из прошлого ранга или через ряд — без линии.
+static func _check_link(line: Line2D, parent: Control, child: Control, adjacent: bool, tag: String, verify: Callable) -> void:
 	verify.call(viewport_bounds(child).position.y > viewport_bounds(parent).end.y, "dependent follows prerequisite " + tag)
-	if not verify.call(line != null and line.visible and line.points.size() >= 4, "prerequisite connector " + tag):
+	if not verify.call(line != null, "prerequisite connector exists " + tag):
+		return
+	if not adjacent:
+		verify.call(not line.visible, "no long connector across rows or ranks " + tag)
+		return
+	if not verify.call(line.visible and line.points.size() in [2, 4], "prerequisite connector " + tag):
 		return
 	var from := line.get_global_transform_with_canvas() * line.points[0]
 	var to := line.get_global_transform_with_canvas() * line.points[-1]
-	var parent_circle := viewport_bounds(parent.get_node("Medallion") as Control)
+	var parent_card := viewport_bounds(parent)
 	var child_circle := viewport_bounds(child.get_node("Medallion") as Control)
-	verify.call(from.distance_to(Vector2(parent_circle.get_center().x, parent_circle.end.y)) <= 3.0
-		and to.distance_to(Vector2(child_circle.get_center().x, child_circle.position.y)) <= 3.0, "connector meets both circles " + tag)
+	verify.call(absf(from.x - parent_card.get_center().x) <= 1.5 and from.y >= parent_card.end.y - 1.0 - 30.0 and from.y <= parent_card.end.y + 6.0
+		and to.distance_to(Vector2(child_circle.get_center().x, child_circle.position.y)) <= 3.0, "connector meets both items " + tag)
+	for i in line.points.size() - 1:
+		var a := line.points[i]
+		var b := line.points[i + 1]
+		verify.call(is_equal_approx(a.x, b.x) or is_equal_approx(a.y, b.y), "connector is straight segments " + tag)
 
 
 static func _check_name(card: Control, label: Label, expected: String, tag: String, verify: Callable) -> void:

@@ -12,10 +12,14 @@
     <rect x="225" y="16" width="27" height="27" rx="4"/>
     <rect x="265" y="16" width="27" height="27" rx="4"/>
   </g>
-  <g fill="#4f5b2e" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle">
-    <text x="37.5" y="18">W</text><text x="12.5" y="44">A</text>
-    <text x="37.5" y="44">S</text><text x="62.5" y="44">D</text>
-    <text x="238.5" y="34">Q</text><text x="278.5" y="34">E</text>
+  <!-- Буквы — контурами: импорт SVG в Godot не рисует <text> (были пустые клавиши) -->
+  <g fill="none" stroke="#4f5b2e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32.5 8.5L34.9 18.0L37.5 11.7L40.1 18.0L42.5 8.5"/>
+    <path d="M8.1 44.0L12.5 34.5L16.9 44.0M9.9 40.6H15.1"/>
+    <path d="M41.1 36.1C39.9 34.3 33.7 34.1 33.7 37.1C33.7 39.5 41.4 38.9 41.4 41.4C41.4 44.6 34.9 44.4 33.6 42.5"/>
+    <path d="M58.9 34.5V44.0H61.9C67.7 44.0 67.7 34.5 61.9 34.5Z"/>
+    <path d="M238.5 24.5C244.4 24.5 244.4 34.0 238.5 34.0C232.6 34.0 232.6 24.5 238.5 24.5ZM239.9 31.4L243.1 35.4"/>
+    <path d="M281.9 24.5H275.1V34.0H281.9M275.1 29.2H280.9"/>
   </g>
   <g fill="none" stroke="#4f5b2e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M116.5 19V8m-4 4 4-4 4 4M116.5 34v11m-4-4 4 4 4-4M97 39.5H86m4-4-4 4 4 4M136 39.5h11m-4-4 4 4-4 4"/>
