@@ -16,11 +16,15 @@
 #
 # Что получается (договорённость с программой запуска и сервером):
 #   CivCity.exe          — движок Godot 4.7.2 (меняется только при смене версии движка, значка или подписи файла)
-#   CivCity.pck          — код, сцены, шейдеры: ~1 МБ, меняется почти в каждом обновлении
+#   CivCity.pck          — код, сцены, шейдеры, переводы, готовые значки построек: ~9 МБ, меняется почти в каждом
+#                          обновлении
 #   CivCity_ui.pck       — рисованный интерфейс, шрифты, звуки (assets/ui, assets/fonts, assets/sfx)
 #   CivCity_models.pck   — модели и текстуры (assets/synty, people, animals, artisau)
 #   CivCity_kit.pck      — свой набор домов, лавок и общественных зданий (assets/kit: Blender, ~150 МБ; меняется
 #                          чаще Synty — отдельно, чтобы его правка не тянула заново все модели, а правка кода — его)
+#   CivCity_art.pck      — рисованный лагерь Легиона, фигуры и портреты, кошка, бабочки (assets/fort, legion_*, rooms,
+#                          quaternius, fauna, cat, rig; ~230 МБ). До 20.12 всё это ехало в CivCity.pck, и каждое
+#                          обновление кода весило ~245 МБ
 #   CivCity_music.pck    — музыка (assets/music)
 #   version.json         — {"version": "1.0.0", "build": N}; N растёт на 1 с каждой сборкой
 # Большие наборы пересобираются, только если изменились их исходные файлы (сверка по SHA-1 в build/packs_state.json),
@@ -51,16 +55,55 @@ for a in "$@"; do
 done
 
 # имя набора в export_presets.cfg : файл. Папки набора берутся из его include_filter («assets/synty/*,…»).
-# Новая большая папка с картинками/моделями: добавить её в include_filter нужного набора И в exclude_filter набора
-# «Windows» (иначе она попадёт в CivCity.pck и каждое обновление станет тяжёлым). Новый набор — ещё и в scripts/packs.gd.
+# Новая папка в godot/assets: добавить её в include_filter нужного набора (обычно «Art») И в exclude_filter набора
+# «Windows» — иначе она попадёт в CivCity.pck и каждое обновление станет тяжёлым; сборка это проверяет и без этого
+# не идёт. Новый набор — ещё и в scripts/packs.gd (EXTRA, SENTINEL), сюда в PACKS, в списки файлов ниже и в
+# deploy/build_vkplay.sh.
 PACKS=(
   "Models:CivCity_models.pck"
   "Kit:CivCity_kit.pck"
+  "Art:CivCity_art.pck"
   "Music:CivCity_music.pck"
   "UI:CivCity_ui.pck"
 )
 
 die() { echo "ОШИБКА: $*" >&2; exit 1; }
+
+# каждая папка godot/assets должна входить в какой-то набор (PACKS) и быть исключена из кода (набор «Windows»):
+# иначе её картинки едут в CivCity.pck, и каждое обновление кода весит сотни МБ (так было до 20.12 с Легионом)
+check_assets() {
+  python -I - "$ROOT/godot" "${PACKS[@]%%:*}" <<'PY'
+import configparser, os, sys
+sys.stdout.reconfigure(encoding='utf-8')
+root, packs = sys.argv[1], sys.argv[2:]
+c = configparser.RawConfigParser()
+c.read(os.path.join(root, 'export_presets.cfg'), encoding='utf-8')
+by_name = {c.get(s, 'name', fallback='').strip('"'): s for s in c.sections() if not s.endswith('.options')}
+def pats(preset, key):
+    return [p for p in c.get(by_name[preset], key, fallback='').strip('"').split(',') if p]
+win = set(pats('Windows', 'exclude_filter'))
+owner = {}
+for p in packs:
+    for f in pats(p, 'include_filter'):
+        if f.startswith('assets/'):
+            owner[f] = p
+bad = []
+for d in sorted(os.listdir(os.path.join(root, 'assets'))):
+    if not os.path.isdir(os.path.join(root, 'assets', d)):
+        continue
+    f = 'assets/%s/*' % d
+    if f not in owner:
+        bad.append('godot/assets/%s — ни в одном наборе: добавьте «%s» в include_filter набора (обычно «Art») '
+                   'и в exclude_filter набора «Windows» (godot/export_presets.cfg)' % (d, f))
+    elif f not in win:
+        bad.append('godot/assets/%s — в наборе «%s», но не исключена из кода: добавьте «%s» в exclude_filter набора '
+                   '«Windows»' % (d, owner[f], f))
+for b in bad:
+    print('   ' + b)
+sys.exit(1 if bad else 0)
+PY
+}
+check_assets || die "папки с картинками попадут в CivCity.pck (см. выше) — обновление станет тяжёлым"
 [ -x "$GODOT" ] || die "нет движка $GODOT"
 [ -f "$TEMPLATES/windows_release_x86_64.exe" ] || die "нет шаблонов экспорта в $TEMPLATES (tools/godot-dl/Godot_v4.7.2-stable_export_templates.tpz)"
 [ $MAC -eq 0 ] || [ -f "$TEMPLATES/macos.zip" ] || die "нет шаблона для Mac $TEMPLATES/macos.zip (он в том же tools/godot-dl/Godot_v4.7.2-stable_export_templates.tpz)"
@@ -151,7 +194,7 @@ code=$?
 check_log "$LOGS/export_main.log"
 rm -f "$STAGE"/CivCity.console.exe
 main_kb=$(( $(stat -c %s "$STAGE/CivCity.pck") / 1024 ))
-if [ $main_kb -gt 5120 ]; then
+if [ $main_kb -gt 16384 ]; then
   echo "   ВНИМАНИЕ: CivCity.pck = $main_kb КБ — в код попали большие файлы (новая папка ассетов?). Что внутри:"
   python -I "$ROOT/deploy/pck_list.py" "$STAGE/CivCity.pck" --groups | head -8
 fi
@@ -223,7 +266,7 @@ rm -rf "$STAGE"
 # лишнее из прежних сборок (старые имена наборов, консольная обёртка) — убрать, чтобы не попало на сервер
 for f in "$OUT"/*; do
   case "$(basename "$f")" in
-    CivCity.exe|CivCity.pck|CivCity_models.pck|CivCity_kit.pck|CivCity_music.pck|CivCity_ui.pck|version.json) ;;
+    CivCity.exe|CivCity.pck|CivCity_models.pck|CivCity_kit.pck|CivCity_art.pck|CivCity_music.pck|CivCity_ui.pck|version.json) ;;
     *) echo "   убираю лишнее: $(basename "$f")"; rm -rf "$f" ;;
   esac
 done
@@ -232,7 +275,7 @@ new_exe=$(sha256sum "$OUT/CivCity.exe" | cut -d' ' -f1)
 echo
 echo "Готово: CivCity $VERSION, сборка $BUILD → $OUT"
 total=0
-for f in CivCity.exe CivCity.pck CivCity_ui.pck CivCity_models.pck CivCity_kit.pck CivCity_music.pck version.json; do
+for f in CivCity.exe CivCity.pck CivCity_ui.pck CivCity_models.pck CivCity_kit.pck CivCity_art.pck CivCity_music.pck version.json; do
   s=$(stat -c %s "$OUT/$f")
   total=$((total + s))
   printf '  %-20s %9.2f МБ  %s\n' "$f" "$(echo "$s" | awk '{print $1/1048576}')" "$(sha256sum "$OUT/$f" | cut -c1-12)"

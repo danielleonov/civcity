@@ -23,7 +23,7 @@ DST=$ROOT/build/vkplay/b$N/CivCity
 [ -e "$DST" ] && die "уже есть $DST (эта сборка уже подготовлена)"
 mkdir -p "$DST" || die "не создать $DST"
 
-for f in CivCity.exe CivCity.pck CivCity_ui.pck CivCity_models.pck CivCity_kit.pck CivCity_music.pck version.json; do
+for f in CivCity.exe CivCity.pck CivCity_ui.pck CivCity_models.pck CivCity_kit.pck CivCity_art.pck CivCity_music.pck version.json; do
   [ -f "$SRC/$f" ] || die "в сборке нет $f"
   ln "$SRC/$f" "$DST/$f" 2>/dev/null || cp "$SRC/$f" "$DST/$f" || die "не скопировать $f"
 done

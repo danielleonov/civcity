@@ -6,6 +6,9 @@ extends Node
 ##   CivCity_ui.pck      — рисованный интерфейс, шрифты, звуки
 ##   CivCity_models.pck  — модели и текстуры (Synty, жители, животные, реквизит)
 ##   CivCity_kit.pck     — свой набор домов, лавок и общественных зданий (assets/kit, KitLib)
+##   CivCity_art.pck     — рисованный лагерь Легиона (комнаты, крепость, поле боя), фигуры и портреты легионеров и
+##                         врагов, кошка, бабочки (assets/fort, legion_*, rooms, quaternius, fauna, cat, rig). До 20.12
+##                         всё это ехало в CivCity.pck, и каждое обновление кода весило ~245 МБ вместо нескольких МБ
 ##   CivCity_music.pck   — музыка
 ## Состав файлов задаёт tools/build_game.sh (группы PACKS там и список EXTRA здесь — одни и те же).
 ## В редакторе ничего не делает: там все файлы и так на месте.
@@ -17,11 +20,11 @@ extends Node
 ## подключения наборов. В CivCity.pck сборки Windows этих папок нет (из assets/ui там один значок
 ## assets/ui/ai/app_icon.png — поэтому интерфейс узнаём по assets/fonts), и она подключает наборы как прежде.
 
-const EXTRA := ["CivCity_models.pck", "CivCity_kit.pck", "CivCity_music.pck", "CivCity_ui.pck"]
+const EXTRA := ["CivCity_models.pck", "CivCity_kit.pck", "CivCity_art.pck", "CivCity_music.pck", "CivCity_ui.pck"]
 const MUSIC := "CivCity_music.pck"
 const MUSIC_POLL := 5.0
 const SENTINEL := {"CivCity_models.pck": "res://assets/synty", "CivCity_kit.pck": "res://assets/kit", "CivCity_music.pck": "res://assets/music",
-	"CivCity_ui.pck": "res://assets/fonts"}
+	"CivCity_ui.pck": "res://assets/fonts", "CivCity_art.pck": "res://assets/legion_b1"}
 
 static var missing: Array[String] = []     # каких файлов не нашли (для окна ошибки и проверок)
 static var all_in_one := false             # вся игра в одном файле (Mac) — наборы не подключались
